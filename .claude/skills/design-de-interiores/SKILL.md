@@ -146,7 +146,7 @@ Quando o usuário enviar a foto de um cômodo e quiser **ver** como ficaria, ger
    ```
    Regra do prompt de edição: diga **o que muda** e reforce **o que fica igual**.
 6. **Versão final**: com a proposta aprovada, gere-a em alta qualidade (`--qualidade pro --resolucao 2K`) em `redecoracao/<comodo>/aprovado/`. Depois entregue o projeto no formato da seção "Formato da entrega": paleta, lista de itens com medidas reais e iluminação. **A imagem é uma ilustração**: as medidas e especificações saem do seu raciocínio de designer, não do que o modelo desenhou.
-7. **Onde comprar** (opcional, precisa de `SERPAPI_API_KEY`): monte buscas específicas para cada item, com tipo, material, cor e medida, e rode:
+7. **Onde comprar**: monte buscas específicas para cada item, com tipo, material, cor e medida. Sem `SERPAPI_API_KEY` (ou com `--links`), o comando é grátis e gera links de busca prontos no Mercado Livre, Amazon, Magalu, Shopee, Leroy Merlin e Google Shopping. Com a chave, ele traz produtos, lojas e preços do Google Shopping. Rode:
    ```bash
    python3 $SKILL/scripts/interiores.py produtos --pasta redecoracao/sala \
      --itens '[{"nome":"Tapete","busca":"tapete juta 2,00 x 2,50"},{"nome":"Luminária de piso","busca":"luminária de piso arco preta"}]'

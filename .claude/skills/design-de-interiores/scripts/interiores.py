@@ -368,10 +368,39 @@ def cmd_quadros(args) -> None:
     print(f"\n{len(gerados)} quadros em {pasta}" + (f"; mosaicos: {', '.join(mosaicos)}" if mosaicos else ""))
 
 
+def links_lojas(busca: str) -> dict:
+    q = urllib.parse.quote_plus(busca)
+    return {
+        "Mercado Livre": "https://lista.mercadolivre.com.br/" + urllib.parse.quote(slug(busca)),
+        "Amazon": f"https://www.amazon.com.br/s?k={q}",
+        "Magalu": "https://www.magazineluiza.com.br/busca/" + urllib.parse.quote(busca) + "/",
+        "Shopee": f"https://shopee.com.br/search?keyword={q}",
+        "Leroy Merlin": f"https://www.leroymerlin.com.br/search?term={q}",
+        "Google Shopping": f"https://www.google.com/search?tbm=shop&hl=pt-BR&gl=br&q={q}",
+    }
+
+
+def _produtos_links(itens: list[dict], pasta: Path) -> None:
+    saida = [{**it, "lojas": links_lojas(it["busca"])} for it in itens]
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / "produtos.json").write_text(json.dumps(saida, ensure_ascii=False, indent=2), encoding="utf-8")
+    linhas = ["# Onde comprar", "", "_Links de busca prontos. Compare preço, medidas, frete e avaliações antes de comprar._", ""]
+    for it in saida:
+        lojas = " · ".join(f"[{nome}]({url})" for nome, url in it["lojas"].items())
+        linhas += [f"## {it.get('nome', it['busca'])}", f"Busca: `{it['busca']}`", "", lojas, ""]
+    (pasta / "produtos.md").write_text("\n".join(linhas), encoding="utf-8")
+    print(pasta / "produtos.md")
+
+
 def cmd_produtos(args) -> None:
-    chave = os.environ.get("SERPAPI_API_KEY") or sys.exit("Erro: SERPAPI_API_KEY não definida.")
     itens = json.loads(Path(args.itens).read_text(encoding="utf-8")) if Path(args.itens).is_file() \
         else json.loads(args.itens)
+    chave = os.environ.get("SERPAPI_API_KEY")
+    if args.links or not chave:
+        if not args.links:
+            print("SERPAPI_API_KEY não definida: gerando links de busca nas lojas (sem preços).", file=sys.stderr)
+        _produtos_links(itens, Path(args.pasta))
+        return
 
     def buscar(item: dict) -> dict:
         params = {"engine": "google_shopping", "q": item["busca"], "gl": "br", "hl": "pt-br",
@@ -463,6 +492,7 @@ def main() -> None:
     sp.add_argument("--itens", required=True, help='JSON ou arquivo: [{"nome": "...", "busca": "..."}]')
     sp.add_argument("--pasta", required=True)
     sp.add_argument("--max", type=int, default=8)
+    sp.add_argument("--links", action="store_true", help="só links de busca nas lojas (grátis, sem SerpApi)")
     sp.set_defaults(fn=cmd_produtos)
 
     args = p.parse_args()
