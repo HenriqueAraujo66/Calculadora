@@ -296,6 +296,17 @@ def _duracao(video: Path) -> float:
         raise RuntimeError(f"não consegui ler a duração de {video.name}: {r.stderr.strip()[-300:]}") from None
 
 
+def _e_retrato(imagem: Path) -> bool:
+    import subprocess
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                        "stream=width,height", "-of", "csv=p=0", str(imagem)], capture_output=True, text=True)
+    try:
+        w, h = (int(x) for x in r.stdout.strip().split(",")[:2])
+        return h > w
+    except ValueError:
+        return False
+
+
 def cmd_quadros(args) -> None:
     pasta = Path(args.pasta)
     pasta.mkdir(parents=True, exist_ok=True)
@@ -332,16 +343,18 @@ def cmd_quadros(args) -> None:
 
     mosaicos = []
     if args.mosaico and len(gerados) > 1:
-        for k in range(0, len(gerados), 12):
-            grupo = gerados[k:k + 12]
-            cols = 4 if len(grupo) > 6 else 3
+        retrato = sum(_e_retrato(p) for p in gerados) > len(gerados) / 2
+        cw, ch, por_mosaico, max_cols = (270, 480, 12, 6) if retrato else (480, 360, 12, 4)
+        for k in range(0, len(gerados), por_mosaico):
+            grupo = gerados[k:k + por_mosaico]
+            cols = min(max_cols, len(grupo)) if len(grupo) > 3 else len(grupo)
             linhas = -(-len(grupo) // cols)
             entradas: list[str] = []
             filtros = []
             for j, p in enumerate(grupo):
                 entradas += ["-i", str(p)]
-                filtros.append(f"[{j}:v]scale=480:360:force_original_aspect_ratio=decrease,"
-                               f"pad=480:360:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1[v{j}]")
+                filtros.append(f"[{j}:v]scale={cw}:{ch}:force_original_aspect_ratio=decrease,"
+                               f"pad={cw}:{ch}:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1[v{j}]")
             juntos = "".join(f"[v{j}]" for j in range(len(grupo)))
             filtros.append(f"{juntos}concat=n={len(grupo)}:v=1:a=0,"
                            f"tile={cols}x{linhas}:padding=6:color=white[out]")
