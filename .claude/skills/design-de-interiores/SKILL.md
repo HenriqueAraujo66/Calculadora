@@ -95,6 +95,46 @@ Prefira tabelas para listas de compras e especificações. Seja específico: "so
 - **Sustentabilidade e durabilidade**: peças atemporais nas compras caras; tendências nos itens baratos e fáceis de trocar.
 - **Personalidade**: o ambiente deve contar a história de quem mora ali — incorpore objetos afetivos.
 
+## Modo visual: redecorar a partir de uma foto
+
+Quando o usuário enviar a foto de um cômodo e quiser **ver** como ficaria, gere propostas visuais com `scripts/interiores.py`, que usa só a biblioteca padrão do Python. Nos comandos abaixo, `$SKILL` é a pasta desta skill.
+
+**Pré-requisitos**: `GEMINI_API_KEY` **ou** `OPENROUTER_API_KEY` para gerar imagens, e `SERPAPI_API_KEY` (opcional) para buscar produtos. As chaves podem estar no ambiente ou num `.env` (no diretório atual ou em `~/.config/interiores/.env`). Se faltar a chave, diga qual é e onde obtê-la (Google AI Studio, OpenRouter ou SerpApi). Nunca peça que o usuário cole a chave no chat. Enquanto isso, siga com a consultoria em texto.
+
+**Fluxo**
+
+1. **Projeto**: crie a pasta `redecoracao/<nome-do-comodo>/` no diretório de trabalho e salve a foto como `original.<ext>`. Olhe a foto antes de propor e descreva o que vê: luz, proporções, o que vale manter.
+2. **Briefing curto**: faça no máximo 1–2 perguntas (estilo desejado ou "me surpreenda", nível de intervenção, o que não pode mudar). Escolha o **nível**:
+   - `leve`: tinta, objetos, almofadas, quadros, plantas, luminárias. Os móveis ficam.
+   - `medio`: inclui cortinas, tapetes, revestimentos de parede e troca de tecidos. Os móveis ficam no lugar.
+   - `completo`: troca e acrescenta mobília, sem mexer na arquitetura.
+   - `reforma`: inclui piso, forro, sanca e marcenaria. Paredes, portas e janelas continuam no lugar.
+3. **Explorar**: gere de 4 a 8 propostas em paralelo com o modelo rápido. Escolha os estilos que combinem com o briefing (veja-os com `python3 $SKILL/scripts/interiores.py estilos`):
+   ```bash
+   python3 $SKILL/scripts/interiores.py variacoes --foto redecoracao/sala/original.jpg \
+     --pasta redecoracao/sala --ambiente "living room" --nivel medio \
+     --estilos japandi,escandinavo,moderno-brasileiro,tropical-urbano \
+     --briefing "keep the grey sofa; family with a dog; low budget"
+   ```
+   Use `--simular` para revisar os prompts sem gastar créditos. O `--briefing` vai em inglês, porque o modelo de imagem segue melhor.
+4. **Mostrar e comentar**: abra cada imagem com a ferramenta de leitura. Apresente-as numeradas e comente cada uma como designer: o que funciona, o que precisa de ajuste, custo relativo e manutenção. Aponte problemas que o modelo de imagem costuma criar (escala errada, janela que sumiu, móvel bloqueando a passagem) e não os venda como solução.
+5. **Iterar**: edite a proposta escolhida com pedidos pontuais, usando sempre a última versão como entrada:
+   ```bash
+   python3 $SKILL/scripts/interiores.py imagem --entrada redecoracao/sala/propostas/03-japandi-medio.png \
+     --saida redecoracao/sala/edicoes/03-v2.png \
+     --prompt "Same photo, same camera and layout. Change only: rug to a larger jute rug, add a floor lamp left of the sofa."
+   ```
+   Regra do prompt de edição: diga **o que muda** e reforce **o que fica igual**.
+6. **Versão final**: com a proposta aprovada, gere-a em alta qualidade (`--qualidade pro --resolucao 2K`) em `redecoracao/<comodo>/aprovado/`. Depois entregue o projeto no formato da seção "Formato da entrega": paleta, lista de itens com medidas reais e iluminação. **A imagem é uma ilustração**: as medidas e especificações saem do seu raciocínio de designer, não do que o modelo desenhou.
+7. **Onde comprar** (opcional, precisa de `SERPAPI_API_KEY`): monte buscas específicas para cada item, com tipo, material, cor e medida, e rode:
+   ```bash
+   python3 $SKILL/scripts/interiores.py produtos --pasta redecoracao/sala \
+     --itens '[{"nome":"Tapete","busca":"tapete juta 2,00 x 2,50"},{"nome":"Luminária de piso","busca":"luminária de piso arco preta"}]'
+   ```
+   Leia o `produtos.md` gerado e apresente as melhores opções por item, avisando que são produtos semelhantes e que preço e medida devem ser conferidos.
+
+Custos: cada imagem gerada e cada busca consomem créditos da API do usuário. Antes de gerar mais de 8 imagens de uma vez, avise.
+
 ## Limites profissionais
 
 - Alterações estruturais (remover paredes, mexer em vigas/pilares, lajes), elétrica e hidráulica exigem **arquiteto ou engenheiro responsável (ART/RRT)** e, em condomínio, a **NBR 16280** (plano de reforma aprovado pelo síndico). Avise sempre que a proposta envolver isso.
