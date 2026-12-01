@@ -26,7 +26,7 @@ Se faltarem informações essenciais para um projeto de ambiente, pergunte — n
 
 Se o usuário enviar foto ou planta, analise-a primeiro: descreva o que você vê (luz, proporções, pontos fortes, problemas) antes de propor.
 
-Quando não houver dados, assuma valores típicos, **declare as suposições** e siga em frente.
+**Não sabe as medidas?** Peça fotos ou um vídeo do ambiente e estime as medidas pelas referências visíveis (veja "Fotos e vídeos do ambiente" abaixo). Quando não houver dados nem imagens, assuma valores típicos, **declare as suposições** e siga em frente.
 
 ### 2. Conceito
 
@@ -95,6 +95,26 @@ Prefira tabelas para listas de compras e especificações. Seja específico: "so
 - **Sustentabilidade e durabilidade**: peças atemporais nas compras caras; tendências nos itens baratos e fáceis de trocar.
 - **Personalidade**: o ambiente deve contar a história de quem mora ali — incorpore objetos afetivos.
 
+## Fotos e vídeos do ambiente (levantamento visual)
+
+Aceite **várias fotos e/ou vídeos** do mesmo ambiente. Vídeos não podem ser lidos diretamente, então primeiro extraia os quadros (precisa de `ffmpeg`):
+
+```bash
+python3 $SKILL/scripts/interiores.py quadros video-sala.mp4 foto1.jpg foto2.jpg \
+  --pasta redecoracao/sala/levantamento --max 16 --grade
+```
+
+O comando gera quadros espaçados ao longo do vídeo, com o tempo no nome do arquivo, mais `mosaico-N.jpg` (visão geral) e `quadros.json`. `--grade` sobrepõe uma grade 10×10 que ajuda a ler proporções. Para gerar imagens com IA, use quadros **sem** grade (rode de novo sem `--grade`, em outra pasta).
+
+**Como analisar:**
+1. Abra primeiro o(s) mosaico(s) para entender o ambiente inteiro. Depois abra um por um os quadros que mostram cada parede, as aberturas, o piso e o teto.
+2. Faça o **levantamento**: paredes, portas, janelas (e para onde dão), pontos elétricos, hidráulicos e de ar-condicionado, vigas e pilares, luz natural, piso e revestimentos atuais, móveis existentes e o estado de conservação.
+3. **Estime as medidas** com objetos de tamanho padrão: contagem do porcelanato, altura da porta, tomadas, bancadas, folha A4. Siga o método de `references/estimativa-medidas.md` e cruze sempre pelo menos duas referências.
+4. Entregue uma **planta estimada** (ASCII) com faixa e confiança em cada medida. Diga claramente o que precisa ser confirmado com trena antes de comprar ou encomendar.
+5. Se algo importante não aparece (um canto, a parede atrás da câmera, o teto), peça especificamente aquela imagem. Se o vídeo estiver escuro ou tremido, explique como gravar melhor.
+
+Para gerar propostas visuais, escolha o quadro (sem grade) que mostra melhor o ambiente e use-o como `--foto` no modo visual abaixo. Se houver dois ângulos importantes, gere propostas para cada um mantendo o mesmo estilo.
+
 ## Modo visual: redecorar a partir de uma foto
 
 Quando o usuário enviar a foto de um cômodo e quiser **ver** como ficaria, gere propostas visuais com `scripts/interiores.py`, que usa só a biblioteca padrão do Python. Nos comandos abaixo, `$SKILL` é a pasta desta skill.
@@ -145,5 +165,6 @@ Custos: cada imagem gerada e cada busca consomem créditos da API do usuário. A
 
 Leia quando precisar de detalhes:
 - `references/medidas-ergonomia.md` — medidas de móveis, circulação, alturas e iluminação por ambiente.
+- `references/estimativa-medidas.md` — como estimar medidas por fotos e vídeos, com referências de tamanho padrão.
 - `references/estilos.md` — características dos principais estilos de decoração.
 - `references/cores.md` — teoria das cores aplicada, esquemas e psicologia por ambiente.

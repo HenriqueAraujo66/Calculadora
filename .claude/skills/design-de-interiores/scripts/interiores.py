@@ -6,6 +6,7 @@ Somente biblioteca padrão (Python 3.9+). Subcomandos:
   imagem     gera/edita uma imagem a partir de um prompt (e opcionalmente uma foto)
   variacoes  gera N propostas de redecoração de um cômodo, em paralelo
   produtos   busca onde comprar itens (Google Shopping via SerpApi)
+  quadros    extrai quadros de vídeos do ambiente (precisa de ffmpeg) e normaliza fotos
   estilos    lista os estilos disponíveis
 
 Chaves (variáveis de ambiente ou arquivo .env no diretório atual / ~/.config/interiores/.env):
@@ -270,6 +271,90 @@ def cmd_variacoes(args) -> None:
         sys.exit(1)
 
 
+EXT_VIDEO = {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm", ".3gp"}
+EXT_FOTO = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
+
+
+def _ffmpeg(*args: str) -> None:
+    import shutil
+    import subprocess
+    if not shutil.which("ffmpeg"):
+        sys.exit("Erro: ffmpeg não encontrado. Instale (ex.: 'brew install ffmpeg' ou 'sudo apt install ffmpeg').")
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("ffmpeg falhou: " + r.stderr.strip()[-600:])
+
+
+def _duracao(video: Path) -> float:
+    import subprocess
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                        "-of", "default=nw=1:nk=1", str(video)], capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        raise RuntimeError(f"não consegui ler a duração de {video.name}: {r.stderr.strip()[-300:]}") from None
+
+
+def cmd_quadros(args) -> None:
+    pasta = Path(args.pasta)
+    pasta.mkdir(parents=True, exist_ok=True)
+    escala = f"scale='min({args.largura},iw)':-2"
+    grade = ",drawgrid=w=iw/10:h=ih/10:t=1:c=yellow@0.55" if args.grade else ""
+    registros: list[dict] = []
+    gerados: list[Path] = []
+
+    for item in args.arquivos:
+        arq = Path(item)
+        if not arq.is_file():
+            sys.exit(f"Erro: arquivo não encontrado: {arq}")
+        ext = arq.suffix.lower()
+        base = slug(arq.stem)
+        if ext in EXT_VIDEO:
+            dur = _duracao(arq)
+            n = max(1, min(args.max, int(dur / args.intervalo_min) or 1))
+            passo = dur / n
+            for i in range(n):
+                t = passo * (i + 0.5)
+                saida = pasta / f"{base}-q{i + 1:02d}-{int(t // 60):02d}m{t % 60:04.1f}s.jpg"
+                _ffmpeg("-ss", f"{t:.2f}", "-i", str(arq), "-frames:v", "1", "-vf", escala + grade,
+                        "-q:v", "3", str(saida))
+                registros.append({"origem": str(arq), "tipo": "video", "tempo_s": round(t, 2), "quadro": str(saida)})
+                gerados.append(saida)
+        elif ext in EXT_FOTO:
+            saida = pasta / f"{base}.jpg"
+            _ffmpeg("-i", str(arq), "-frames:v", "1", "-vf", escala + grade, "-q:v", "3", str(saida))
+            registros.append({"origem": str(arq), "tipo": "foto", "quadro": str(saida)})
+            gerados.append(saida)
+        else:
+            sys.exit(f"Erro: formato não suportado: {arq.name}")
+        print(f"{arq.name}: ok", flush=True)
+
+    mosaicos = []
+    if args.mosaico and len(gerados) > 1:
+        for k in range(0, len(gerados), 12):
+            grupo = gerados[k:k + 12]
+            cols = 4 if len(grupo) > 6 else 3
+            linhas = -(-len(grupo) // cols)
+            entradas: list[str] = []
+            filtros = []
+            for j, p in enumerate(grupo):
+                entradas += ["-i", str(p)]
+                filtros.append(f"[{j}:v]scale=480:360:force_original_aspect_ratio=decrease,"
+                               f"pad=480:360:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1[v{j}]")
+            juntos = "".join(f"[v{j}]" for j in range(len(grupo)))
+            filtros.append(f"{juntos}concat=n={len(grupo)}:v=1:a=0,"
+                           f"tile={cols}x{linhas}:padding=6:color=white[out]")
+            saida = pasta / f"mosaico-{k // 12 + 1}.jpg"
+            _ffmpeg(*entradas, "-filter_complex", ";".join(filtros), "-map", "[out]",
+                    "-frames:v", "1", "-q:v", "3", str(saida))
+            mosaicos.append(str(saida))
+
+    (pasta / "quadros.json").write_text(json.dumps({"quadros": registros, "mosaicos": mosaicos},
+                                                   ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\n{len(gerados)} quadros em {pasta}" + (f"; mosaicos: {', '.join(mosaicos)}" if mosaicos else ""))
+
+
 def cmd_produtos(args) -> None:
     chave = os.environ.get("SERPAPI_API_KEY") or sys.exit("Erro: SERPAPI_API_KEY não definida.")
     itens = json.loads(Path(args.itens).read_text(encoding="utf-8")) if Path(args.itens).is_file() \
@@ -350,6 +435,16 @@ def main() -> None:
     sp.add_argument("--simular", action="store_true", help="só mostra os prompts, sem chamar a API")
     opcoes_geracao(sp)
     sp.set_defaults(fn=cmd_variacoes)
+
+    sp = sub.add_parser("quadros", help="extrai quadros de vídeos (e normaliza fotos) para análise")
+    sp.add_argument("arquivos", nargs="+", help="vídeos e/ou fotos do ambiente")
+    sp.add_argument("--pasta", required=True)
+    sp.add_argument("--max", type=int, default=16, help="máximo de quadros por vídeo")
+    sp.add_argument("--intervalo-min", type=float, default=1.5, help="segundos mínimos entre quadros")
+    sp.add_argument("--largura", type=int, default=1280)
+    sp.add_argument("--grade", action="store_true", help="sobrepõe grade 10x10 para estimar proporções")
+    sp.add_argument("--sem-mosaico", dest="mosaico", action="store_false")
+    sp.set_defaults(fn=cmd_quadros)
 
     sp = sub.add_parser("produtos", help="busca onde comprar itens")
     sp.add_argument("--itens", required=True, help='JSON ou arquivo: [{"nome": "...", "busca": "..."}]')
