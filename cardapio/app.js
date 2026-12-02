@@ -51,6 +51,7 @@ const ui = {
   wizard: S.prefs ? null : { step: 0, d: defaultPrefs() },
   sheet: null,          // { id, slot?, idx?, people }
   edit: null,           // rascunho da receita em edição
+  dialog: null,         // aviso/confirmação na tela
   recipeFilter: 'todas', onlyCompatible: true, recipeSearch: '', priceSearch: '', ingSearch: '',
 };
 
@@ -176,7 +177,7 @@ function swapDish(slotKey, idx) {
   const used = new Set(Object.values(S.plan.slots).flat().filter(x => x.role === item.role).map(x => x.r));
   const inSlot = new Set(S.plan.slots[slotKey].map(x => x.r));
   const pool = S.recipes.filter(r => r.roles.includes(item.role) && !blockReason(r) && !inSlot.has(r.id));
-  if (!pool.length) { alert('Não tem outra receita desse tipo que combine com vocês. Cadastre mais na aba Receitas!'); return false; }
+  if (!pool.length) { say('Não tem outra receita desse tipo que combine com vocês. Cadastre mais na aba Receitas!'); return false; }
   const fresh = pool.filter(r => !used.has(r.id));
   const list = fresh.length ? fresh : pool;
   item.r = list[Math.floor(Math.random() * list.length)].id;
@@ -369,7 +370,7 @@ function wizardAct(a, v, el) {
     case 'w-cancel': ui.wizard = null; break;
     case 'w-next': {
       const steps = visibleSteps(d), step = steps[w.step];
-      if (step.valid && !step.valid(d)) { alert(step.msg); return; }
+      if (step.valid && !step.valid(d)) { say(step.msg); return; }
       if (step.id === 'summary') {
         S.prefs = clone(d); S.plan = generatePlan(S.prefs); S.checked = {};
         ui.wizard = null; ui.tab = 'menu'; ui.week = 0; ui.shopWeek = 0; save();
@@ -609,6 +610,23 @@ function viewProfile() {
       </div></div>`;
 }
 
+/* ===================== Avisos e confirmações (dentro do app) ===================== */
+function say(msg) { ui.dialog = { msg }; render(); }
+function ask(msg, okLabel, fn, danger) { ui.dialog = { msg, okLabel, fn, danger }; render(); }
+function viewDialog() {
+  const d = ui.dialog;
+  return `<div class="dlg-bg" data-act="dlgClose"></div><div class="dlg" role="alertdialog" aria-modal="true">
+    ${d.title ? `<h2>${esc(d.title)}</h2>` : ''}<p>${esc(d.msg).replace(/\n/g, '<br>')}</p>
+    ${d.text != null ? `<textarea id="dlgText" rows="8" readonly>${esc(d.text)}</textarea>` : ''}
+    <div class="dlg-actions">
+      ${d.text != null ? '<button class="btn" data-act="dlgCopy">📋 Copiar</button>' : ''}
+      ${d.link ? `<a class="btn" href="${esc(d.link[0])}" target="_blank" rel="noopener">${d.link[1]}</a>` : ''}
+      ${d.download ? `<a class="btn ghost" href="${d.download[0]}" download="${esc(d.download[1])}">Baixar arquivo</a>` : ''}
+      ${d.fn ? `<button class="btn ghost" data-act="dlgClose">Cancelar</button><button class="btn ${d.danger ? 'danger' : ''}" data-act="dlgOk">${esc(d.okLabel)}</button>`
+        : `<button class="btn ${d.text != null || d.link ? 'ghost' : ''}" data-act="dlgClose">${d.text != null || d.link ? 'Fechar' : 'Entendi'}</button>`}
+    </div></div>`;
+}
+
 /* ===================== Render ===================== */
 const $ = s => document.querySelector(s);
 function render() {
@@ -635,6 +653,10 @@ function render() {
   sh.classList.toggle('open', open);
   document.body.classList.toggle('noscroll', open);
 
+  const dl = $('#dialog');
+  dl.innerHTML = ui.dialog ? viewDialog() : '';
+  dl.classList.toggle('open', !!ui.dialog);
+
   if (fk) { const el = document.querySelector(`[data-f="${fk}"]`); if (el) { el.focus(); try { if (sel) el.setSelectionRange(sel[0], sel[1]); } catch {} } }
 }
 function commit() { save(); render(); }
@@ -649,6 +671,16 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]');
   if (!t || ['SELECT', 'INPUT', 'TEXTAREA'].includes(t.tagName)) return;
   const a = t.dataset.act, v = t.dataset.v, id = t.dataset.id, i = +t.dataset.i;
+  if (a === 'dlgClose') { ui.dialog = null; return render(); }
+  if (a === 'dlgOk') { const fn = ui.dialog.fn; ui.dialog = null; fn(); return commit(); }
+  if (a === 'dlgCopy') {
+    const ta = $('#dlgText'), txt = ta.value;
+    const done = () => { t.textContent = '✅ Copiado'; };
+    const pick = () => { ta.focus(); ta.select(); t.textContent = 'Texto selecionado — copie'; };
+    try { navigator.clipboard.writeText(txt).then(done, pick); } catch { pick(); }
+    return;
+  }
+  if (ui.dialog) return;
   if (a.startsWith('w-')) return wizardAct(a, v, t);
   const E = ui.edit;
   switch (a) {
@@ -658,8 +690,7 @@ document.addEventListener('click', e => {
       ui.wizard = { step: 1, d }; ui.sheet = null; window.scrollTo(0, 0); return render();
     }
     case 'regen':
-      if (!confirm('Gerar um cardápio novo? O atual será substituído.')) return;
-      S.plan = generatePlan(S.prefs); S.checked = {}; break;
+      return ask('Gerar um cardápio novo? O atual será substituído.', '🔄 Gerar outro', () => { S.plan = generatePlan(S.prefs); S.checked = {}; });
     case 'week': ui.week = +v; return render();
     case 'shopWeek': ui.shopWeek = v === 'all' ? 'all' : +v; return render();
     case 'open': ui.sheet = { id, slot: t.dataset.slot ?? null, idx: t.dataset.slot != null ? i : null, people: S.prefs ? S.prefs.people : 4 }; return render();
@@ -675,9 +706,9 @@ document.addEventListener('click', e => {
     case 'eDelItem': E.items.splice(i, 1); return render();
     case 'eDelEquip': E.equip.splice(i, 1); return render();
     case 'saveEdit': {
-      if (!E.name.trim()) { alert('Dê um nome para a receita.'); return; }
-      if (!E.roles.length) { alert('Marque para que a receita serve (ex.: prato principal).'); return; }
-      if (!E.items.length) { alert('Adicione pelo menos um ingrediente.'); return; }
+      if (!E.name.trim()) { say('Dê um nome para a receita.'); return; }
+      if (!E.roles.length) { say('Marque para que a receita serve (ex.: prato principal).'); return; }
+      if (!E.items.length) { say('Adicione pelo menos um ingrediente.'); return; }
       const isNew = E._new; delete E._new;
       E.name = E.name.trim();
       if (isNew) S.recipes.push(E); else S.recipes[S.recipes.findIndex(r => r.id === E.id)] = E;
@@ -686,38 +717,42 @@ document.addEventListener('click', e => {
       break;
     }
     case 'delRecipe':
-      if (!confirm(`Excluir a receita "${E.name}"?`)) return;
-      S.recipes = S.recipes.filter(r => r.id !== E.id);
-      if (S.plan) for (const k in S.plan.slots) S.plan.slots[k] = S.plan.slots[k].filter(x => x.r !== E.id);
-      ui.edit = null; ui.sheet = null; break;
+      return ask(`Excluir a receita "${E.name}"?`, 'Excluir', () => {
+        S.recipes = S.recipes.filter(r => r.id !== E.id);
+        if (S.plan) for (const k in S.plan.slots) S.plan.slots[k] = S.plan.slots[k].filter(x => x.r !== E.id);
+        ui.edit = null; ui.sheet = null;
+      }, true);
     case 'rfilter': ui.recipeFilter = v; return render();
     case 'pDel': {
       const used = S.recipes.filter(r => r.items.some(it => it.p === id)).map(r => r.name);
-      if (used.length) { alert('Esse produto é usado em: ' + used.join(', ') + '.\nTire das receitas primeiro.'); return; }
-      if (!confirm('Excluir produto?')) return;
-      S.products = S.products.filter(p => p.id !== id); break;
+      if (used.length) { say('Esse produto é usado em: ' + used.join(', ') + '.\nTire das receitas primeiro.'); return; }
+      return ask('Excluir este produto da lista de preços?', 'Excluir', () => { S.products = S.products.filter(p => p.id !== id); }, true);
     }
     case 'pAdd': {
       const name = $('#npName').value.trim(), pack = parseNum($('#npPack').value);
-      if (!name || !pack) { alert('Informe o nome e o tamanho da embalagem.'); return; }
+      if (!name || !pack) { say('Informe o nome e o tamanho da embalagem.'); return; }
       S.products.push({ id: uid('p_'), name, cat: $('#npCat').value, unit: $('#npUnit').value, pack, price: parseNum($('#npPrice').value), tags: [], uname: '', updated: today() });
       break;
     }
     case 'share': {
       const text = shareText();
-      if (navigator.share) navigator.share({ text }).catch(() => {});
-      else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+      const fallback = () => { ui.dialog = { title: 'Lista de compras', msg: 'Copie a lista ou abra direto no WhatsApp.', text, link: ['https://wa.me/?text=' + encodeURIComponent(text), '📲 Abrir no WhatsApp'] }; render(); };
+      if (navigator.share) navigator.share({ text }).catch(err => { if (!err || err.name !== 'AbortError') fallback(); });
+      else fallback();
       return;
     }
     case 'uncheck': { const w = shopWeekNow(); for (const k in S.checked) if (k.startsWith(w + ':')) delete S.checked[k]; break; }
     case 'export': {
-      const blob = new Blob([JSON.stringify(S)], { type: 'application/json' });
-      const el = document.createElement('a'); el.href = URL.createObjectURL(blob); el.download = `cardapio-backup-${today()}.json`; el.click(); return;
+      const text = JSON.stringify(S);
+      ui.dialog = { title: 'Backup', msg: 'Copie este texto e guarde (por exemplo, mande para você mesmo no WhatsApp). Para restaurar, use "Importar backup" e cole o texto.', text,
+        download: [URL.createObjectURL(new Blob([text], { type: 'application/json' })), `cardapio-backup-${today()}.json`] };
+      return render();
     }
     case 'reset':
-      if (!confirm('Apagar tudo (respostas, cardápio, preços e receitas) e começar do zero?')) return;
-      try { localStorage.removeItem('cardapio-mercado-v1'); } catch {}
-      S = seedState(); ui.wizard = { step: 0, d: defaultPrefs() }; ui.tab = 'menu'; break;
+      return ask('Apagar tudo (respostas, cardápio, preços e receitas) e começar do zero?', 'Apagar tudo', () => {
+        try { localStorage.removeItem('cardapio-mercado-v1'); } catch {}
+        S = seedState(); ui.wizard = { step: 0, d: defaultPrefs() }; ui.tab = 'menu';
+      }, true);
     default: return;
   }
   commit();
@@ -742,8 +777,8 @@ document.addEventListener('change', e => {
       file.text().then(txt => {
         const data = JSON.parse(txt);
         if (data.v !== 2 || !Array.isArray(data.products) || !Array.isArray(data.recipes)) throw new Error();
-        S = data; ui.wizard = S.prefs ? null : { step: 0, d: defaultPrefs() }; commit(); alert('Backup importado!');
-      }).catch(() => alert('Arquivo de backup inválido.'));
+        S = data; ui.wizard = S.prefs ? null : { step: 0, d: defaultPrefs() }; commit(); say('Backup importado! ✅');
+      }).catch(() => say('Arquivo de backup inválido.'));
       return;
     }
     // editor de receita
@@ -768,6 +803,7 @@ document.addEventListener('input', e => {
 });
 
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && ui.dialog) { ui.dialog = null; return render(); }
   if (e.key === 'Escape' && (ui.sheet || ui.edit)) { if (ui.edit) ui.edit = null; else ui.sheet = null; render(); }
 });
 
