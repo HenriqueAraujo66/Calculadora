@@ -1,5 +1,5 @@
-const CACHE = 'cardapio-v1';
-const FILES = ['./', './index.html', './app.js', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'cardapio-v2';
+const FILES = ['./', './index.html', './data.js', './app.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
   self.skipWaiting();
