@@ -1,0 +1,14 @@
+{
+  "name": "Cardápio & Mercado",
+  "short_name": "Cardápio",
+  "description": "Monte cardápios e calcule o custo com os preços do seu mercado.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#1f6f4a",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

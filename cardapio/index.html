@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6f4a">
+<title>Cardápio & Mercado</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{
+  --bg:#f6f4ef; --card:#ffffff; --ink:#1d2320; --muted:#66706b; --line:#e2ded5;
+  --brand:#1f6f4a; --brand-ink:#fff; --soft:#e7f2ec; --warn:#b5541c; --warn-soft:#fbeee4;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#121614; --card:#1b201d; --ink:#e8ece9; --muted:#9aa49f; --line:#2c332f;
+    --brand:#4fb784; --brand-ink:#0d1a13; --soft:#1f2d26; --warn:#f0a070; --warn-soft:#33241a; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--brand);color:var(--brand-ink);padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
+header h1{margin:0;font-size:1.15rem}
+header .total{font-size:.9rem;opacity:.9}
+main{padding:16px;padding-bottom:calc(90px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{background:none;border:0;padding:10px 4px;color:var(--muted);font-size:.78rem;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:1.3rem}
+nav button.on{color:var(--brand);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+h2{font-size:1.05rem;margin:0 0 8px}
+h3{font-size:.95rem;margin:0 0 6px}
+.muted{color:var(--muted);font-size:.85rem}
+.price{font-variant-numeric:tabular-nums;font-weight:600}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-width:0}
+input[type=number]{width:90px}
+.grow{flex:1 1 140px}
+.btn{font:inherit;border:0;border-radius:10px;padding:9px 14px;background:var(--brand);color:var(--brand-ink);font-weight:600}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn.small{padding:5px 10px;font-size:.85rem}
+.btn.danger{background:var(--warn-soft);color:var(--warn)}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border-radius:999px;padding:4px 6px 4px 12px;font-size:.88rem;margin:3px 4px 3px 0}
+.chip button{border:0;background:none;color:var(--muted);font-size:1rem;padding:0 4px}
+.slot{border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list li.done{opacity:.45;text-decoration:line-through}
+.notice{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:.85rem;margin-bottom:12px}
+.search{width:100%;margin-bottom:10px}
+details summary{cursor:pointer;list-style:none}
+details summary::-webkit-details-marker{display:none}
+.ing{display:grid;grid-template-columns:1fr 80px 34px 30px;gap:6px;align-items:center;margin:4px 0}
+.ing select{width:100%}
+.ing input{width:100%}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍽️ Cardápio & Mercado</h1>
+  <div class="total" id="hdrTotal"></div>
+</header>
+<main id="view"></main>
+<nav id="nav">
+  <button data-tab="menu" class="on"><span>📅</span>Cardápio</button>
+  <button data-tab="recipes"><span>🍲</span>Receitas</button>
+  <button data-tab="products"><span>🏷️</span>Preços</button>
+  <button data-tab="shop"><span>🛒</span>Compras</button>
+</nav>
+<script src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
